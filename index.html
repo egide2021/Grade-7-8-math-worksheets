@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Grade 7–8 Math Worksheet Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @page { size: A4; margin: 12mm; }
+    @media print {
+      body { background: white; }
+      .no-print { display: none !important; }
+      .print\:shadow-none { box-shadow: none !important; }
+      .break-inside-avoid { break-inside: avoid; }
+      .page-break{ page-break-before: always; }
+    }
+    .school-gradient{background:linear-gradient(90deg,#059669 0%,#facc15 100%);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+    .type-green{color:#059669;font-weight:800}
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="root" class="min-h-screen"></div>
+
+  <!-- React 18 + ReactDOM from CDN (production) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <script type="text/javascript">
+  const { useState, useMemo, useEffect } = React;
+  const todayISO = () => new Date().toLocaleDateString('en-US', { timeZone: 'America/Kentucky/Louisville' });
+  const R = Math.random;
+  const randInt = (min, max) => Math.floor(R()*(max-min+1))+min;
+  const shuffle = (arr) => arr.map(v=>[R(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const gcd = (a,b)=> b===0? Math.abs(a): gcd(b,a%b);
+  const lcm = (a,b)=> Math.abs(a*b)/gcd(a,b);
+  const simp = (n,d)=>{ const g=gcd(n,d); return [n/g,d/g]; };
+  const round = (x, p=2)=> (Math.round(x*10**p)/10**p).toFixed(p);
+
+  // ============== Strands (5 per grade, 16+ subtopics each) ==============
+  const STRANDS = {
+    'Grade 7': {
+      NNS: { label: 'The Number System', subs: [
+        'Add integers','Subtract integers','Multiply integers','Divide integers','Order integers & rational numbers','Rational number operations (all)','Absolute value & distance','Add/subtract rational numbers (signed)','Multiply/divide rational numbers (signed)','Equivalent rational forms','Fraction to decimal (repeat/terminate)','Approximate irrationals (intro)','Exponents laws (products/powers)','Negative exponents (intro)','Square & cube roots (intro)','Evaluate expressions with integers','Order of operations w/ integers'
+      ]},
+      RAT: { label: 'Ratios, Rates & Proportional Relationships', subs: [
+        'Ratio notation & equivalence','Unit rates (complex units)','Proportional relationships (tables)','Proportional relationships (graphs)','Constant of proportionality','Solve proportions','Scale drawings & maps','Percent of a quantity','Percent increase/decrease','Discount/tax/tip/markup','Simple interest','Multi-step percent problems','Speed/density problems','Tape diagrams (percent)','Double number lines','Real-world ratio word problems','Convert rates & units'
+      ]},
+      ALG: { label: 'Expressions & Equations', subs: [
+        'Write & evaluate expressions','Combine like terms','Distributive property','Equivalent expressions','One-step equations (add/sub)','One-step equations (mult/div)','Two-step equations','Equations with parentheses','Inequalities (one-step)','Graph solutions on number line','Solve word problems (equations)','Introduce slope & unit rate','Proportional eqns: y = kx','Translate verbal → algebraic','Substitute values into expressions','Formulas & literal equations'
+      ]},
+      GEO: { label: 'Geometry', subs: [
+        'Scale drawings (perimeter/area)','Construct triangles (conditions)','Angle relationships (complement/supp)','Angle relationships (adjacent/vertical)','Angle equations (solve for x)','Circumference & area of circles','Area of composite figures','Surface area of prisms','Volume of prisms','Volume of pyramids (intro)','Nets of 3D solids','Coordinate geometry (distance)','Cross-sections (intro)','Geometric drawings on grid','Area/volume word problems','Real-world geometry tasks','Transformations (intro)'
+      ]},
+      DSP: { label: 'Statistics & Probability', subs: [
+        'Random sampling & inference','Compare two populations','Measures of center (mean/median)','Measures of variability (MAD/IQR)','Box plots & five-number summary','Dot plots & histograms','Design a study & bias','Simple probability (theoretical)','Experimental probability','Compound events (lists/tree)','Simulations for probability','Two-way tables (intro)','Relative frequency','Probability word problems','Data displays (compare)','Real-world statistics tasks','Interpret & critique statistics'
+      ]}
+    },
+    'Grade 8': {
+      NNS: { label: 'The Number System', subs: [
+        'Integer exponent laws','Zero & negative exponents','Scientific notation (read/write)','Operations with scientific notation','Compare/compute w/ scientific notation','Square & cube roots','Estimate irrational numbers','Convert repeating decimals to fractions','Properties of integer exponents','Powers of ten & scale','Radical expressions (simplify)','Evaluate numerical expressions','Order real numbers','Rational vs irrational numbers','Approximate roots on number line','Real number operations','Real-world powers of ten'
+      ]},
+      ALG: { label: 'Expressions, Equations & Functions', subs: [
+        'Rate of change & slope','Slope from two points','Slope-intercept form y=mx+b','Graph linear equations','Write line from point & slope','Write line from two points','Parallel & perpendicular lines (intro)','Solve linear equations (one-var)','Solve with distribution/combining','Solve systems by graphing','Solve systems by substitution','Solve systems by elimination','Linear inequalities in one variable','Functions (inputs/outputs)','Function vs non-function','Interpret y=mx+b (m & b)','Word problems (linear models)'
+      ]},
+      GEO: { label: 'Geometry', subs: [
+        'Congruence via transformations','Similarity via transformations','Dilations (scale factor)','Angle-angle similarity','Pythagorean Theorem','Distance on coordinate plane','Pythagorean converse/applications','Special right triangles (intro)','Volume of cylinders','Volume of cones','Volume of spheres','Surface area of cylinders (nets)','Transversals & angle relationships','Triangles interior/exterior angles','Coordinate proofs (intro)','Transformations composition','Real-world geometry problems'
+      ]},
+      DSP: { label: 'Statistics & Probability', subs: [
+        'Scatter plots & association','Line of best fit (informal)','Interpret slope & intercept','Two-way tables & association','Relative frequency tables','Bivariate data modeling','Residuals (informal)','Patterns of outliers','Compare linear vs nonlinear','Data collection & bias','Sampling vs census','Create & interpret displays','Correlation vs causation','Real-world data projects','Use technology to model','Multi-step data problems','Predict using linear model'
+      ]},
+      RAT: { label: 'Ratio/Percent Extensions (support)', subs: [
+        'Percent error','Percent change','Simple/compound interest (intro)','Growth/decay contexts','Multi-step percent in equations','Scale & similarity with percent','Unit analysis in formulas','Rates in scientific notation','Mixture problems (intro)','Proportion review','Dimensional analysis','Markup/markdown review','Percent of percent','Successive discounts','Tax/commission applications','Real-world percent modeling','Currency/measurement conversion'
+      ]}
+    }
+  };
+
+  // ==================== SVG helpers & diagrams ====================
+  const Svg = ({children, w=200, h=160, className=''}) => React.createElement('svg', {width:w, height:h, viewBox:`0 0 ${w} ${h}`, className:`mx-auto my-2 ${className}`}, children);
+  const gridPaper = (cols=22, rows=14, cell=12) => {
+    const x0=12, y0=16, W=cols*cell, H=rows*cell, kids=[];
+    kids.push(React.createElement('rect',{x:x0,y:y0,width:W,height:H,stroke:'#0f172a',strokeWidth:1.5,fill:'none'}));
+    for(let i=1;i<cols;i++){ const X=x0+i*cell; const major=i%5===0; kids.push(React.createElement('line',{key:'vx'+i,x1:X,y1:y0,x2:X,y2:y0+H,stroke:major?'#60a5fa':'#bfdbfe',strokeWidth:major?1.25:0.75})); }
+    for(let j=1;j<rows;j++){ const Y=y0+j*cell; const major=j%5===0; kids.push(React.createElement('line',{key:'hz'+j,x1:x0,y1:Y,x2:x0+W,y2:Y,stroke:major?'#60a5fa':'#bfdbfe',strokeWidth:major?1.25:0.75})); }
+    return Svg({w:W+30,h:H+40,children:kids});
+  };
+  const coordPlane = (quadrants=4, step=20) => {
+    const W=320,H=240, L=28, T=20, R=W-20, B=H-28; const cx=(L+R)/2, cy=(T+B)/2; const kids=[]; const minor='#bfdbfe', major='#60a5fa';
+    let idx=0; for(let x=L; x<=R; x+=step){ idx++; const isMajor=idx%5===0; kids.push(React.createElement('line',{x1:x,y1:T,x2:x,y2:B,stroke:isMajor?major:minor,strokeWidth:isMajor?1.25:0.75})); }
+    idx=0; for(let y=T; y<=B; y+=step){ idx++; const isMajor=idx%5===0; kids.push(React.createElement('line',{x1:L,y1:y,x2:R,y2:y,stroke:isMajor?major:minor,strokeWidth:isMajor?1.25:0.75})); }
+    const x0 = quadrants===1? L : cx; const y0 = quadrants===1? B : cy;
+    kids.push(React.createElement('line',{x1:L,y1:y0,x2:R,y2:y0,stroke:'#0f172a',strokeWidth:2}));
+    kids.push(React.createElement('line',{x1:x0,y1:T,x2:x0,y2:B,stroke:'#0f172a',strokeWidth:2}));
+    kids.push(React.createElement('polygon',{points:`${R},${y0} ${R-6},${y0-4} ${R-6},${y0+4}`, fill:'#0f172a'}));
+    kids.push(React.createElement('polygon',{points:`${x0},${T} ${x0-4},${T+6} ${x0+4},${T+6}`, fill:'#0f172a'}));
+    kids.push(React.createElement('text',{x:R-12,y:y0-6,fontSize:12},'x')); kids.push(React.createElement('text',{x:x0+6,y:T+14,fontSize:12},'y'));
+    return Svg({w:W,h:H,children:kids});
+  };
+  const rightTriangle = (a=6, b=8) => {
+    const c = Math.sqrt(a*a+b*b); const scale=10; const x0=40, y0=120; const pts=`${x0},${y0} ${x0+a*scale},${y0} ${x0+a*scale},${y0-b*scale}`;
+    const kids=[
+      React.createElement('polygon',{points:pts, fill:'#dbeafe', stroke:'#0f172a'}),
+      React.createElement('text',{x:x0+a*scale/2-8,y:y0+14,fontSize:12},`a=${a}`),
+      React.createElement('text',{x:x0+a*scale+6,y:y0-b*scale/2,fontSize:12},`b=${b}`),
+      React.createElement('text',{x:x0+a*scale/2-8,y:y0-b*scale-6,fontSize:12},`c=?`)
+    ];
+    return Svg({w:240,h:150,children:kids});
+  };
+  const cylinder = (r=randInt(2,6), h=randInt(5,12)) => {
+    const kids=[
+      React.createElement('ellipse',{cx:100,cy:30,rx:50,ry:16,fill:'#fde68a',stroke:'#0f172a'}),
+      React.createElement('rect',{x:50,y:30,width:100,height:80,fill:'#fef3c7',stroke:'#0f172a'}),
+      React.createElement('ellipse',{cx:100,cy:110,rx:50,ry:16,fill:'#fef3c7',stroke:'#0f172a'}),
+      React.createElement('text',{x:8,y:18,fontSize:12},`r=${r}`),
+      React.createElement('text',{x:8,y:34,fontSize:12},`h=${h}`)
+    ]; return Svg({w:220,h:140,children:kids});
+  };
+
+  // ------------- Subtopic-specific generators -------------
+  // Number System (7–8)
+  const ns_add_int = ()=>{ const a=randInt(-20,20), b=randInt(-20,20); return {prompt:`Add integers: ${a} + ${b}`, answer:String(a+b), lines:2}; };
+  const ns_sub_int = ()=>{ const a=randInt(-20,20), b=randInt(-20,20); return {prompt:`Subtract integers: ${a} − ${b}`, answer:String(a-b), lines:2}; };
+  const ns_mul_int = ()=>{ const a=randInt(-12,12), b=randInt(-12,12); return {prompt:`Multiply integers: ${a} × ${b}`, answer:String(a*b), lines:2}; };
+  const ns_div_int = ()=>{ let a=randInt(-144,144), b=randInt(-12,-1); if(a%b!==0){ a=b*randInt(-12,12); } return {prompt:`Divide integers: ${a} ÷ ${b}`, answer:String(a/b), lines:2}; };
+  const ns_abs = ()=>{ const a=randInt(-30,30); const b=randInt(-30,30); return {prompt:`Distance between ${a} and ${b} on the number line`, answer:String(Math.abs(a-b)), lines:2}; };
+  const ns_exp_laws = ()=>{ const a=randInt(2,5), m=randInt(2,4), n=randInt(2,4); return {prompt:`Simplify: (${a}^${m})(${a}^${n})`, answer:`${a}^${m+n}`, lines:2}; };
+  const ns_neg_exp = ()=>{ const a=randInt(2,9), n=randInt(1,4); return {prompt:`Rewrite with positive exponents: ${a}^(-${n})`, answer:`1/${a}^${n}`, lines:2}; };
+  const ns_sci_read = ()=>{ const a=randInt(1,9)+randInt(0,9)/10, e=randInt(3,7); const N=a.toFixed(1)+'×10^'+e; return {prompt:`Write ${N} in standard form`, answer:String((a*10**e).toFixed(0)), lines:2}; };
+  const ns_sci_ops = ()=>{ const a=randInt(2,9), b=randInt(2,9), e=randInt(3,6), f=randInt(3,6); return {prompt:`( ${a}×10^${e} ) × ( ${b}×10^${f} )`, answer:`${a*b}×10^${e+f}`, lines:2}; };
+  const ns_roots = ()=>{ const a=[4,9,16,25,36,49,64][randInt(0,6)]; return {prompt:`Evaluate: √${a}`, answer:String(Math.sqrt(a)), lines:1}; };
+  const ns_irr_approx = ()=>{ const n=[2,3,5,6,7,8,10][randInt(0,6)]; const s=Math.sqrt(n); return {prompt:`Approximate √${n} to the nearest tenth`, answer:String(round(s,1)), lines:1}; };
+
+  // Ratios & Percents (7–8)
+  const rp_unit_rate = ()=>{ const d=randInt(40,200), t=randInt(2,8); return {prompt:`Find unit rate: ${d} miles in ${t} hours`, answer:`${round(d/t,2)} mph`, lines:2}; };
+  const rp_proportion = ()=>{ const a=randInt(2,9), b=randInt(2,9), k=randInt(2,9); return {prompt:`Solve proportion: ${a}/${b} = x/${b*k}`, answer:String(a*k), lines:2}; };
+  const rp_percent_inc = ()=>{ const p=randInt(50,300), r=randInt(5,25); return {prompt:`Increase $${p} by ${r}%`, answer:`$${round(p*(1+r/100),2)}`, lines:2}; };
+  const rp_discount = ()=>{ const p=randInt(40,200), r=randInt(5,40); return {prompt:`Discount $${p} by ${r}%`, answer:`$${round(p*(1-r/100),2)}`, lines:2}; };
+  const rp_simple_interest = ()=>{ const P=randInt(100,900), r=randInt(2,12), t=randInt(1,5); return {prompt:`Simple interest on $${P} at ${r}% for ${t} years`, answer:`$${round(P*r*t/100,2)}`, lines:2}; };
+  const rp_scale = ()=>{ const s=randInt(2,5); return {prompt:`On a scale drawing, 1 cm represents ${s} m. How many meters is 7.5 cm?`, answer:`${round(7.5*s,2)} m`, lines:2}; };
+
+  // Algebra & Functions (8 heavy)
+  const alg_slope_two = ()=>{ const x1=randInt(-6,6), y1=randInt(-6,6), x2=x1+randInt(1,6), y2=y1+randInt(-6,6); const m=(y2-y1)/(x2-x1); return {prompt:`Find slope through (${x1},${y1}) and (${x2},${y2})`, answer:String(round(m,2)), lines:2, diagram:coordPlane(4)}; };
+  const alg_slope_intercept = ()=>{ const m=randInt(-5,5)||1, b=randInt(-6,6); return {prompt:`Graph y = ${m}x + ${b} (plot intercept & slope)`, answer:`Slope=${m}, y-int=${b}`, lines:2, diagram:coordPlane(4)}; };
+  const alg_line_point_slope = ()=>{ const m=randInt(-4,4)||2, x1=randInt(-5,5), y1=randInt(-5,5); return {prompt:`Write equation of line with slope ${m} through (${x1},${y1})`, answer:`y - ${y1} = ${m}(x - ${x1})  → y=${m}x+${y1-m*x1}`, lines:3}; };
+  const alg_one_var = ()=>{ const a=randInt(2,6), x=randInt(-6,6), b=randInt(-8,8); const c=a*x + b; return {prompt:`Solve: ${a}x + ${b} = ${c}`, answer:`x=${x}`, lines:2}; };
+  const alg_dist = ()=>{ const a=randInt(2,6), b=randInt(1,9), c=randInt(-9,9); const x=(randInt(-6,6)); const rhs=a*(x+b)+c; return {prompt:`Solve: ${a}(x + ${b}) + ${c} = ${rhs}`, answer:`x=${x}`, lines:2}; };
+  const alg_systems_sub = ()=>{ const m1=randInt(1,4), m2=randInt(1,4); const x=randInt(-4,4), y=randInt(-4,4); const b1=y-m1*x, b2=y-m2*x; return {prompt:`Solve the system: y=${m1}x+${b1} and y=${m2}x+${b2}`, answer:`(${x}, ${y})`, lines:3, diagram:coordPlane(4)}; };
+  const alg_ineq = ()=>{ const a=randInt(2,6), x=randInt(-5,5), b=randInt(-9,9); const c=a*x + b; const sign = Math.random()<0.5? '<':'>'; return {prompt:`Solve & graph: ${a}x + ${b} ${sign} ${c}`, answer:`x ${sign} ${x}`, lines:2, diagram:gridPaper(18,6,12)}; };
+
+  // Geometry (7–8)
+  const geo_angles = ()=>{ const x=randInt(20,70); return {prompt:`Complementary angles: if m∠A = ${x}°, find its complement`, answer:`${90-x}°`, lines:1}; };
+  const geo_circle_area = ()=>{ const r=randInt(3,9); return {prompt:`Area of circle with r=${r} cm (use π≈3.14)`, answer:`${round(3.14*r*r,2)} cm²`, lines:1}; };
+  const geo_pythag = ()=>{ const a=[3,5,6,7][randInt(0,3)], b=[4,12,8,24][randInt(0,3)]; const c=Math.sqrt(a*a+b*b); return {prompt:`Right triangle legs a=${a}, b=${b}. Find c.`, answer:`c=${round(c,2)}`, lines:2, diagram:rightTriangle(a,b)}; };
+  const geo_cylinder_vol = ()=>{ const r=randInt(2,6), h=randInt(5,12); return {prompt:`Volume of cylinder (π≈3.14): r=${r} cm, h=${h} cm`, answer:`${round(3.14*r*r*h,2)} cm³`, lines:2, diagram:cylinder(r,h)}; };
+
+  // Statistics (7–8)
+  const st_mean_median = ()=>{ const arr=Array.from({length:7},()=>randInt(10,30)); const sorted=[...arr].sort((a,b)=>a-b); const mean=round(arr.reduce((a,c)=>a+c,0)/arr.length,2); const median=sorted[Math.floor(arr.length/2)]; return {prompt:`Data: ${arr.join(', ')}. Find mean & median.`, answer:`mean=${mean}, median=${median}`, lines:2}; };
+  const st_scatter = ()=>{ const m=randInt(1,3), b=randInt(-3,3); const pts=Array.from({length:6},(_,i)=>[i+1,m*(i+1)+b+randInt(-2,2)]); return {prompt:`Plot points and describe association: ${pts.map(p=>`(${p[0]},${p[1]})`).join(', ')}`, answer:`approx linear, slope≈${m}`, lines:2, diagram:coordPlane(4)}; };
+
+  // Strand→Generators default (mixed within strand)
+  const BANK = {
+    NNS:[ns_add_int, ns_sub_int, ns_mul_int, ns_div_int, ns_abs, ns_exp_laws, ns_neg_exp, ns_sci_read, ns_sci_ops, ns_roots, ns_irr_approx],
+    RAT:[rp_unit_rate, rp_proportion, rp_percent_inc, rp_discount, rp_simple_interest, rp_scale],
+    ALG:[alg_slope_two, alg_slope_intercept, alg_line_point_slope, alg_one_var, alg_dist, alg_systems_sub, alg_ineq],
+    GEO:[geo_angles, geo_circle_area, geo_pythag, geo_cylinder_vol],
+    DSP:[st_mean_median, st_scatter]
+  };
+
+  // Exact subtopic→generator mapping (ensures precision like G5–6)
+  function generatorsForSubtopic(strandKey, subtopic){
+    const s = subtopic.toLowerCase();
+    if(strandKey==='NNS'){
+      if(s.startsWith('add integers')) return [ns_add_int];
+      if(s.startsWith('subtract integers')) return [ns_sub_int];
+      if(s.startsWith('multiply integers')) return [ns_mul_int];
+      if(s.startsWith('divide integers')) return [ns_div_int];
+      if(s.includes('absolute value')) return [ns_abs];
+      if(s.includes('exponents laws')||s.includes('integer exponent laws')||s.startsWith('properties of integer exponents')) return [ns_exp_laws];
+      if(s.includes('negative exponents')) return [ns_neg_exp];
+      if(s.includes('scientific notation') && s.includes('operations')) return [ns_sci_ops];
+      if(s.includes('scientific notation')) return [ns_sci_read];
+      if(s.includes('square')||s.includes('cube roots')||s.includes('radical')) return [ns_roots];
+      if(s.includes('irrational')||s.includes('approximate roots')) return [ns_irr_approx];
+      return BANK.NNS;
+    }
+    if(strandKey==='RAT'){
+      if(s.startsWith('unit rate')) return [rp_unit_rate];
+      if(s.startsWith('solve proportion')||s.includes('proportion review')) return [rp_proportion];
+      if(s.includes('percent increase')) return [rp_percent_inc];
+      if(s.includes('discount')||s.includes('markdown')||s.includes('markup')) return [rp_discount];
+      if(s.includes('simple interest')||s.includes('compound interest')) return [rp_simple_interest];
+      if(s.includes('scale drawings')||s.includes('scale')||s.includes('dimensional')) return [rp_scale];
+      return BANK.RAT;
+    }
+    if(strandKey==='ALG'){
+      if(s.includes('slope from two points')) return [alg_slope_two];
+      if(s.includes('slope-intercept')||s.includes('y=mx+b')||s.includes('graph linear equations')) return [alg_slope_intercept];
+      if(s.includes('point & slope')||s.includes('point and slope')||s.startsWith('write line from point')) return [alg_line_point_slope];
+      if(s.startsWith('solve linear equations')||s.includes('one-var')||s.includes('one variable')) return [alg_one_var];
+      if(s.includes('distribution')||s.includes('combining')||s.includes('parentheses')) return [alg_dist];
+      if(s.includes('solve systems')) return [alg_systems_sub];
+      if(s.includes('inequalities')) return [alg_ineq];
+      return BANK.ALG;
+    }
+    if(strandKey==='GEO'){
+      if(s.includes('angle')&&s.includes('complement')) return [geo_angles];
+      if(s.includes('circles')||s.includes('circumference')||s.includes('area of circles')) return [geo_circle_area];
+      if(s.includes('pythagorean')) return [geo_pythag];
+      if(s.includes('cylinder')) return [geo_cylinder_vol];
+      return BANK.GEO;
+    }
+    if(strandKey==='DSP'){
+      if(s.includes('mean')||s.includes('median')||s.includes('mad')||s.includes('iqr')) return [st_mean_median];
+      if(s.includes('scatter')||s.includes('best fit')||s.includes('bivariate')) return [st_scatter];
+      return BANK.DSP;
+    }
+    return BANK.NNS;
+  }
+
+  // ==================== App ====================
+  function App(){
+    const [grade,setGrade] = useState('Grade 7');
+    const [strandKey,setStrandKey] = useState('NNS');
+    const [subtopic,setSubtopic] = useState(STRANDS['Grade 7'].NNS.subs[0]);
+    const [sheetType,setSheetType] = useState('Mathematics Practice');
+    const [schoolMode,setSchoolMode] = useState('default'); // default | custom | blank
+    const [schoolCustom,setSchoolCustom] = useState('Dream Center Academy Christian School');
+    const [count,setCount] = useState(12);
+    const [includeExample,setIncludeExample] = useState(true);
+    const [includeAnswers,setIncludeAnswers] = useState(true);
+    const [mixMode,setMixMode] = useState('off'); // 'off' | 'strand' | 'all'
+    const [refreshKey,setRefreshKey] = useState(0);
+
+    const strands = STRANDS[grade];
+    const strandObj = strands[strandKey];
+    useEffect(()=>{ if(!strandObj.subs.includes(subtopic)) setSubtopic(strandObj.subs[0]); },[grade,strandKey]);
+
+    const questions = useMemo(()=>{
+      let pool;
+      if(mixMode==='all'){
+        const keys = Object.keys(STRANDS[grade]);
+        pool = keys.flatMap(k => k==='RAT' && grade==='Grade 7' ? [...BANK.RAT] : [...(BANK[k]||[])]);
+      } else if(mixMode==='strand'){
+        pool = (strandKey in BANK) ? BANK[strandKey] : BANK.NNS;
+      } else { // exact subtopic only
+        pool = generatorsForSubtopic(strandKey, subtopic);
+      }
+      const gens = shuffle(pool);
+      const picks=[]; let i=0; while(picks.length<count){ const g=gens[i % gens.length]; picks.push({...g(), n:picks.length+1}); i++; }
+      return picks;
+    },[grade,strandKey,subtopic,count,refreshKey,mixMode]);
+
+    const schoolTitle = schoolMode==='default' ? 'Dream Center Academy Christian School' : schoolMode==='custom' ? schoolCustom : '';
+    const cycleMix = ()=> setMixMode(m=> m==='off' ? 'strand' : m==='strand' ? 'all' : 'off');
+    const mixLabel = mixMode==='off' ? 'Mix: Off (Exact subtopic)' : mixMode==='strand' ? 'Mix: Within selected strand' : 'Mix: Across ALL strands';
+
+    return React.createElement('div',{className:'p-4 md:p-8 max-w-6xl mx-auto'},[
+      // Controls
+      React.createElement('div',{className:'no-print mb-6 bg-white rounded-2xl shadow-xl p-4 grid md:grid-cols-3 gap-4'},[
+        (function(){
+          const items=['Grade 7','Grade 8'];
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'Grade'), React.createElement('select',{value:grade,onChange:e=>setGrade(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, items.map(x=>React.createElement('option',{key:x,value:x},x)) )]);
+        })(),
+        (function(){
+          const items=Object.keys(strands).map(k=>({label:strands[k].label,value:k}));
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'Strand'), React.createElement('select',{value:strandKey,onChange:e=>setStrandKey(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, items.map(o=>React.createElement('option',{key:o.value,value:o.value},o.label)) )]);
+        })(),
+        (function(){
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'Subtopic (shows on worksheet header)'), React.createElement('select',{value:subtopic,onChange:e=>setSubtopic(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, strandObj.subs.map(s=>React.createElement('option',{key:s,value:s},s)) )]);
+        })(),
+        (function(){
+          const items=['Mathematics Practice','Mathematics Quiz','Mathematics Homework','Mathematics Assessment','Mathematics Test'];
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'Worksheet Type'), React.createElement('select',{value:sheetType,onChange:e=>setSheetType(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, items.map(x=>React.createElement('option',{key:x,value:x},x)) )]);
+        })(),
+        React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'# of Questions'), React.createElement('input',{type:'number',min:4,max:40,value:count,onChange:e=>setCount(Math.max(4,Math.min(40,parseInt(e.target.value||'0')))),className:'mt-1 w-full border rounded-md px-3 py-2'})]),
+        (function(){
+          const items=[{label:'Dream Center Academy Christian School',value:'default'},{label:'Custom',value:'custom'},{label:'Leave blank (fill by hand)',value:'blank'}];
+          return React.createElement('div',null,[React.createElement('div',{className:'text-sm font-medium'},'School name'), React.createElement('select',{value:schoolMode,onChange:e=>setSchoolMode(e.target.value),className:'mt-1 w-full border rounded-md px-3 py-2'}, items.map(o=>React.createElement('option',{key:o.value,value:o.value},o.label)) ), schoolMode==='custom'? React.createElement('input',{value:schoolCustom,onChange:e=>setSchoolCustom(e.target.value),placeholder:'Enter school name',className:'mt-2 w-full border rounded-md px-3 py-2'}):null]);
+        })(),
+        React.createElement('label',{className:'flex items-center gap-2 text-sm'},[React.createElement('input',{type:'checkbox',checked:includeExample,onChange:e=>setIncludeExample(e.target.checked)}),' Include worked example (with solution)']),
+        React.createElement('label',{className:'flex items-center gap-2 text-sm'},[React.createElement('input',{type:'checkbox',checked:includeAnswers,onChange:e=>setIncludeAnswers(e.target.checked)}),' Include Answer Page at end']),
+        React.createElement('div',{className:'md:col-span-3 flex flex-wrap gap-2 pt-2 items-center'},[
+          React.createElement('button',{onClick:()=>setRefreshKey(x=>x+1),className:'px-4 py-2 rounded-lg text-white bg-orange-600 hover:bg-orange-700'},'Generate'),
+          React.createElement('button',{onClick:()=>window.print(),className:'px-4 py-2 rounded-lg text-white bg-emerald-600 hover:bg-emerald-700'},'Print / Save PDF'),
+          React.createElement('button',{onClick:()=>{setMixMode(m=> m==='off' ? 'strand' : m==='strand' ? 'all' : 'off'); setRefreshKey(x=>x+1);},className:'px-4 py-2 rounded-lg text-white bg-blue-600 hover:bg-blue-700'}, mixLabel)
+        ])
+      ]),
+
+      // Printable sheet
+      React.createElement('div',{className:'bg-white p-6 rounded-2xl shadow-xl print:shadow-none'},[
+        // Header row
+        React.createElement('div',{className:'grid grid-cols-1 md:grid-cols-3 gap-4 items-center'},[
+          React.createElement('div',null,[
+            (schoolMode!=='blank' && schoolTitle) ? React.createElement('div',{className:'text-xl school-gradient'}, schoolTitle) : React.createElement('div',{className:'border-b-2 border-black h-8'})
+          ]),
+          React.createElement('div',{className:'text-center'},[
+            React.createElement('div',{className:'text-lg type-green'}, sheetType),
+            React.createElement('div',{className:'mt-1 font-semibold'}, subtopic),
+            React.createElement('div',{className:'text-sm opacity-70'}, `${grade} • ${strands[strandKey].label}${mixMode!=='off' ? ' • '+(mixMode==='strand'?'MIX: Strand':'MIX: All') : ''}`)
+          ]),
+          React.createElement('div',{className:'flex flex-col gap-2'},[
+            React.createElement('div',{className:'flex items-center gap-2'},[
+              React.createElement('span',null,'Name:'), React.createElement('div',{className:'flex-1 border-b-2 border-black h-7'})
+            ]),
+            React.createElement('div',{className:'grid grid-cols-2 gap-3'},[
+              React.createElement('div',{className:'flex items-center gap-2'},[
+                React.createElement('span',null,'Date:'), React.createElement('div',{className:'flex-1 border-b-2 border-black h-7'}, todayISO())
+              ]),
+              React.createElement('div',{className:'flex items-center gap-2'},[
+                React.createElement('span',null,'Score:'), React.createElement('div',{className:'flex-1 border-b-2 border-black h-7'})
+              ])
+            ])
+          ])
+        ]),
+        // Blue separator
+        React.createElement('div',{className:'mt-4 border-b-4', style:{borderColor:'#1d4ed8'}}),
+
+        // Worked example (aligned tip)
+        includeExample ? React.createElement('div',{className:'mt-4 p-3 rounded-xl border-2', style:{borderColor:'#f59e0b', background:'#fff7ed'}},[
+          React.createElement('div',{className:'font-semibold', style:{color:'#c2410c'}}, 'Worked Example'),
+          React.createElement('div',{className:'mt-1 text-sm'},
+            (strandKey==='NNS' && subtopic.toLowerCase().includes('scientific notation')) ? 'Multiply significands and add exponents; for division, subtract exponents.' :
+            (strandKey==='ALG' && (subtopic.toLowerCase().includes('slope')||subtopic.toLowerCase().includes('y=mx+b'))) ? 'Use m = Δy/Δx; start at b on the y-axis, rise/run by m.' :
+            (strandKey==='RAT' && subtopic.toLowerCase().includes('percent')) ? 'Percent change = (new−old)/old × 100%.' :
+            (strandKey==='GEO' && subtopic.toLowerCase().includes('pythag')) ? 'a² + b² = c²; legs squared sum equals hypotenuse squared.' :
+            (strandKey==='DSP' && subtopic.toLowerCase().includes('scatter')) ? 'Describe direction (pos/neg), form (linear/curved), and strength.' :
+            'Show steps and justify each transformation or operation.'
+          )
+        ]) : null,
+
+        // Questions list
+        React.createElement('ol',{className:'mt-6 space-y-6 list-decimal pl-6'}, questions.map((q,i)=>
+          React.createElement('li',{key:i,className:'break-inside-avoid'},[
+            React.createElement('div',{className:'text-base md:text-lg font-medium'}, q.prompt),
+            q.diagram ? React.createElement('div',{className:'mt-2'}, q.diagram) : null,
+            React.createElement('div',{className:'my-2'}, Array.from({length:q.lines||3}).map((_,k)=>React.createElement('div',{key:k,className:'border-b border-black h-6'})))
+          ])
+        ))
+      ]),
+
+      // Answer Page (optional)
+      includeAnswers ? React.createElement('div',{className:'bg-white p-6 rounded-2xl shadow-xl mt-8 page-break print:shadow-none'},[
+        React.createElement('div',{className:'text-center'},[
+          React.createElement('div',{className:'text-lg font-bold type-green'}, 'Answer Key'),
+          React.createElement('div',null, `${grade} • ${strands[strandKey].label} • ${subtopic}${mixMode!=='off' ? ' • '+(mixMode==='strand'?'MIX: Strand':'MIX: All') : ''}`)
+        ]),
+        React.createElement('div',{className:'mt-4 border-b-4', style:{borderColor:'#1d4ed8'}}),
+        React.createElement('ol',{className:'mt-4 space-y-2 list-decimal pl-6'}, questions.map((q,i)=>
+          React.createElement('li',{key:'a'+i}, q.answer || '—')
+        ))
+      ]) : null
+    ]);
+  }
+
+  const root = ReactDOM.createRoot(document.getElementById('root'));
+  root.render(React.createElement(App));
+  </script>
+</body>
+</html>
